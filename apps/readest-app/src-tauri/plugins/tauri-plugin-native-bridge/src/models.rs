@@ -879,3 +879,29 @@ pub struct WebBrowserCookiesRequest {
 pub struct WebBrowserCookiesResponse {
     pub cookies: String,
 }
+
+// ── On-device language model (Apple Foundation Models) ─────────────────
+
+/// Whether the on-device model can answer now; `reason` says why not.
+#[derive(Debug, Default, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct OnDeviceLlmStatusResponse {
+    pub available: bool,
+    pub reason: Option<String>,
+}
+
+/// One single-turn request to the on-device model.
+#[derive(Debug, Clone, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct OnDeviceLlmGenerateRequest {
+    pub instructions: Option<String>,
+    pub prompt: String,
+    pub temperature: Option<f64>,
+    pub max_tokens: Option<u32>,
+}
+
+#[derive(Debug, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct OnDeviceLlmGenerateResponse {
+    pub text: String,
+}

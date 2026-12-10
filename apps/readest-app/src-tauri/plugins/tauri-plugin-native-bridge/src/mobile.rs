@@ -631,3 +631,32 @@ impl<R: Runtime> NativeBridge<R> {
             .map_err(Into::into)
     }
 }
+
+impl<R: Runtime> NativeBridge<R> {
+    pub fn on_device_llm_status(&self) -> crate::Result<OnDeviceLlmStatusResponse> {
+        // Only iOS has the on-device model; Android has no such method.
+        if cfg!(target_os = "ios") {
+            self.0
+                .run_mobile_plugin("on_device_llm_status", ())
+                .map_err(Into::into)
+        } else {
+            Ok(OnDeviceLlmStatusResponse {
+                available: false,
+                reason: Some("unsupportedPlatform".into()),
+            })
+        }
+    }
+
+    pub fn on_device_llm_generate(
+        &self,
+        payload: OnDeviceLlmGenerateRequest,
+    ) -> crate::Result<OnDeviceLlmGenerateResponse> {
+        if cfg!(target_os = "ios") {
+            self.0
+                .run_mobile_plugin("on_device_llm_generate", payload)
+                .map_err(Into::into)
+        } else {
+            Err(crate::Error::UnsupportedPlatformError)
+        }
+    }
+}

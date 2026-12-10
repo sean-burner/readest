@@ -19,6 +19,10 @@ import { DEFAULT_AI_SETTINGS, GATEWAY_MODELS, MODEL_PRICING } from '@/services/a
 import type { AISettings, AIProviderName } from '@/services/ai/types';
 import { exportReedyMetricsBundle } from '@/services/reedy/instrumentation';
 import { isTauriAppPlatform } from '@/services/environment';
+import {
+  isAppleOnDeviceAvailable,
+  isOnDeviceModelEnabled,
+} from '@/services/ai/providers/AppleOnDeviceModel';
 import { BoxedList, SettingLabel, SettingsRow, SettingsSwitchRow } from './primitives';
 
 type ConnectionStatus = 'idle' | 'testing' | 'success' | 'error';
@@ -80,6 +84,11 @@ const AIPanel: React.FC = () => {
   const aiSettings: AISettings = settings?.aiSettings ?? DEFAULT_AI_SETTINGS;
 
   const [enabled, setEnabled] = useState(aiSettings.enabled);
+  const [onDeviceModel, setOnDeviceModel] = useState(isOnDeviceModelEnabled(aiSettings));
+  const [hasOnDeviceModel, setHasOnDeviceModel] = useState(false);
+  useEffect(() => {
+    void isAppleOnDeviceAvailable().then(setHasOnDeviceModel);
+  }, []);
   const [reedyEnabled, setReedyEnabled] = useState(aiSettings.reedy?.enabled ?? false);
   const [reedyAgentRuntime, setReedyAgentRuntime] = useState(
     (aiSettings.reedy?.runtime ?? 'mvp') === 'agent',
@@ -453,6 +462,25 @@ const AIPanel: React.FC = () => {
           onChange={() => setEnabled(!enabled)}
         />
       </BoxedList>
+
+      {hasOnDeviceModel && (
+        <BoxedList
+          title={_('On-Device Model')}
+          description={_(
+            'Apple Intelligence answers word lookups and writes chapter recaps on this device, for free and offline. Claude takes over when it cannot answer. Discussions and Book Notes always use Claude.',
+          )}
+        >
+          <SettingsSwitchRow
+            label={_('Use Apple Intelligence')}
+            checked={onDeviceModel}
+            onChange={() => {
+              const next = !onDeviceModel;
+              setOnDeviceModel(next);
+              saveAiSetting('onDeviceModel', next);
+            }}
+          />
+        </BoxedList>
+      )}
 
       <BoxedList title={_('Provider')} className={disabledSection}>
         <SettingsRow label={_('Ollama (Local)')} asLabel>

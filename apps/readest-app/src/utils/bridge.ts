@@ -796,3 +796,28 @@ export interface PenStrokeBatch {
   kind: PenEventKind;
   points: { x: number; y: number; pressure: number }[];
 }
+
+export interface OnDeviceLLMStatusResponse {
+  available: boolean;
+  /** Why not, e.g. deviceNotEligible, appleIntelligenceNotEnabled, modelNotReady. */
+  reason?: string;
+}
+
+export interface OnDeviceLLMGenerateRequest {
+  instructions?: string;
+  prompt: string;
+  temperature?: number;
+  maxTokens?: number;
+}
+
+/** Whether Apple's on-device model (Foundation Models, iOS 26+) can answer now. */
+export async function getOnDeviceLLMStatus(): Promise<OnDeviceLLMStatusResponse> {
+  return invoke<OnDeviceLLMStatusResponse>('plugin:native-bridge|on_device_llm_status');
+}
+
+/** One single-turn request to Apple's on-device model. */
+export async function generateOnDeviceLLM(
+  payload: OnDeviceLLMGenerateRequest,
+): Promise<{ text: string }> {
+  return invoke<{ text: string }>('plugin:native-bridge|on_device_llm_generate', { payload });
+}

@@ -37,6 +37,7 @@ import { isCustomTranslatorAllowed } from '@/utils/access';
 import { eventDispatcher } from '@/utils/event';
 import { evictProvider, isSystemDictionaryEnabled } from '@/services/dictionaries/registry';
 import {
+  getAppleContextModel,
   getClaudeContextModel,
   getContextTranslator,
 } from '@/services/dictionaries/providers/contextProvider';
@@ -303,6 +304,17 @@ const CustomDictionaries: React.FC<CustomDictionariesProps> = ({ onBack }) => {
   const contextTranslator = hasPremium ? getContextTranslator() : undefined;
   // Claude, when it is the AI provider, answers the context dictionary itself.
   const claudeContext = getClaudeContextModel();
+  // Apple's on-device model answers it too, on devices that have one.
+  const [onDeviceContext, setOnDeviceContext] = useState(false);
+  useEffect(() => {
+    let cancelled = false;
+    void getAppleContextModel().then((model) => {
+      if (!cancelled) setOnDeviceContext(!!model);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const { selectFiles } = useFileSelector(appService, _);
   const [importing, setImporting] = useState(false);
@@ -467,14 +479,15 @@ const CustomDictionaries: React.FC<CustomDictionariesProps> = ({ onBack }) => {
           id,
           label: builtinLabel(id, _),
           kind: 'builtin',
-          disabled: !contextTranslator && !claudeContext,
-          reason: claudeContext
-            ? undefined
-            : !hasPremium
-              ? _('Requires Readest Premium.')
-              : !contextTranslator
-                ? _('Add an OpenAI-compatible translator in Custom Translators to use it.')
-                : undefined,
+          disabled: !contextTranslator && !claudeContext && !onDeviceContext,
+          reason:
+            claudeContext || onDeviceContext
+              ? undefined
+              : !hasPremium
+                ? _('Requires Readest Premium.')
+                : !contextTranslator
+                  ? _('Add an OpenAI-compatible translator in Custom Translators to use it.')
+                  : undefined,
         });
         continue;
       }

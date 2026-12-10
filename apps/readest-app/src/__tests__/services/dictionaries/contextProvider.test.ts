@@ -3,6 +3,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 const mocks = vi.hoisted(() => ({
   lookupInContext: vi.fn(),
   premium: true,
+  onDevice: false,
 }));
 
 vi.mock('@/services/dictionaries/contextDictionary', async (importOriginal) => ({
@@ -12,6 +13,11 @@ vi.mock('@/services/dictionaries/contextDictionary', async (importOriginal) => (
 vi.mock('@/utils/access', () => ({
   getAccessToken: async () => 'token',
   isCustomTranslatorAllowed: () => mocks.premium,
+}));
+
+vi.mock('@/services/ai/providers/AppleOnDeviceModel', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/services/ai/providers/AppleOnDeviceModel')>()),
+  isAppleOnDeviceAvailable: async () => mocks.onDevice,
 }));
 
 import { contextProvider } from '@/services/dictionaries/providers/contextProvider';
@@ -72,7 +78,74 @@ describe('context dictionary provider', () => {
   beforeEach(() => {
     mocks.lookupInContext.mockReset();
     mocks.premium = true;
+    mocks.onDevice = false;
     setAISettings({});
+  });
+
+  describe('on a device with Apple Intelligence', () => {
+    const claude = {
+      enabled: true,
+      provider: 'anthropic' as const,
+      anthropicApiKey: 'sk-ant-test',
+    };
+
+    beforeEach(() => {
+      mocks.onDevice = true;
+    });
+
+    it('asks the on-device model first, even with Claude configured', async () => {
+      setTranslators([]);
+      setAISettings(claude);
+      mocks.lookupInContext.mockResolvedValue(entry);
+
+      const outcome = await lookup();
+
+      expect(outcome).toEqual({ ok: true, headword: 'bank', sourceLabel: 'Apple Intelligence' });
+      expect(mocks.lookupInContext).toHaveBeenCalledTimes(1);
+      expect(mocks.lookupInContext.mock.calls[0]![0].id).toBe('apple-on-device');
+    });
+
+    it('falls back to Claude when the on-device model fails', async () => {
+      setTranslators([]);
+      setAISettings(claude);
+      mocks.lookupInContext
+        .mockRejectedValueOnce(new Error('The AI provider returned an invalid reply.'))
+        .mockResolvedValueOnce(entry);
+      const container = document.createElement('div');
+
+      const outcome = await lookup(container);
+
+      expect(outcome).toEqual({ ok: true, headword: 'bank', sourceLabel: 'Claude' });
+      expect(mocks.lookupInContext.mock.calls.map(([s]) => s.id)).toEqual([
+        'apple-on-device',
+        'anthropic',
+      ]);
+      expect(container.textContent).not.toContain('invalid reply');
+    });
+
+    it('works without Claude or premium', async () => {
+      mocks.premium = false;
+      setTranslators([]);
+      mocks.lookupInContext.mockResolvedValue(entry);
+      expect(await lookup()).toMatchObject({ ok: true, sourceLabel: 'Apple Intelligence' });
+    });
+
+    it('shows the error when the on-device model fails and nothing else can answer', async () => {
+      mocks.premium = false;
+      setTranslators([]);
+      mocks.lookupInContext.mockRejectedValue(new Error('guardrailViolation'));
+      const container = document.createElement('div');
+      await lookup(container);
+      expect(container.textContent).toContain('guardrailViolation');
+    });
+
+    it('skips the on-device model when the user turned it off', async () => {
+      setTranslators([]);
+      setAISettings({ ...claude, onDeviceModel: false });
+      mocks.lookupInContext.mockResolvedValue(entry);
+      await lookup();
+      expect(mocks.lookupInContext.mock.calls[0]![0].id).toBe('anthropic');
+    });
   });
 
   it('asks Claude when it is the configured AI provider, even without premium', async () => {
