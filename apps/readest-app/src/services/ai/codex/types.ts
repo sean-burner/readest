@@ -39,3 +39,22 @@ export const emptyCodex = (bookHash: string): BookCodex => ({
   coveredFraction: 0,
   updatedAt: 0,
 });
+
+/** A short recap of one chapter, written by the on-device model. */
+export interface ChapterRecap {
+  /** First section of the chapter; a chapter is a run of sections under one TOC label. */
+  sectionIndex: number;
+  /** One past the chapter's last section. */
+  endSection: number;
+  label: string;
+  text: string;
+  createdAt: number;
+}
+
+export interface BookRecaps {
+  bookHash: string;
+  /** Sorted by sectionIndex. */
+  recaps: ChapterRecap[];
+}
+
+export const emptyRecaps = (bookHash: string): BookRecaps => ({ bookHash, recaps: [] });

@@ -36,6 +36,7 @@ export const DEFAULT_AI_SETTINGS: AISettings = {
 
   anthropicModel: 'claude-opus-5-5',
   codexAutoUpdate: true,
+  onDeviceModel: true,
 
   spoilerProtection: true,
   maxContextChunks: 10,

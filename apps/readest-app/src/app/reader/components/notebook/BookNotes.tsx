@@ -10,6 +10,11 @@ import { useBookProgress } from '@/store/readerProgressStore';
 import { useSettingsStore } from '@/store/settingsStore';
 import { saveSysSettings } from '@/helpers/settings';
 import { CODEX_KINDS, type CodexEntry, type CodexKind } from '@/services/ai/codex/types';
+import {
+  isAppleOnDeviceAvailable,
+  isOnDeviceModelEnabled,
+} from '@/services/ai/providers/AppleOnDeviceModel';
+import ChapterRecaps from './ChapterRecaps';
 
 /** Notes changed this far past the reading position are hidden as possible spoilers. */
 const AHEAD_TOLERANCE = 0.002;
@@ -37,10 +42,26 @@ const BookNotes: React.FC<BookNotesProps> = ({ bookKey }) => {
   const [query, setQuery] = useState('');
   const [kind, setKind] = useState<CodexKind | 'all'>('all');
   const [showAhead, setShowAhead] = useState(false);
+  // Chapter recaps need Apple's on-device model.
+  const [view, setView] = useState<'notes' | 'recaps'>('notes');
+  const [hasOnDevice, setHasOnDevice] = useState(false);
+  const onDeviceEnabled = isOnDeviceModelEnabled(aiSettings);
 
   useEffect(() => {
     void load(bookHash);
   }, [bookHash, load]);
+
+  useEffect(() => {
+    let cancelled = false;
+    if (!onDeviceEnabled) setHasOnDevice(false);
+    else
+      void isAppleOnDeviceAvailable().then((ok) => {
+        if (!cancelled) setHasOnDevice(ok);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [onDeviceEnabled]);
 
   const readFraction = progress?.fraction ?? 0;
   const autoUpdate = aiSettings?.codexAutoUpdate ?? true;
@@ -88,6 +109,37 @@ const BookNotes: React.FC<BookNotesProps> = ({ bookKey }) => {
 
   if (!bookData?.bookDoc || !aiSettings) return null;
 
+  const viewSwitch = hasOnDevice && (
+    <div className='flex shrink-0 gap-1' role='tablist'>
+      {(
+        [
+          ['notes', _('Notes')],
+          ['recaps', _('Chapter recaps')],
+        ] as const
+      ).map(([id, label]) => (
+        <button
+          key={id}
+          type='button'
+          role='tab'
+          aria-selected={view === id}
+          className={clsx('btn btn-xs rounded-full', view === id ? 'btn-neutral' : 'btn-ghost')}
+          onClick={() => setView(id)}
+        >
+          {label}
+        </button>
+      ))}
+    </div>
+  );
+
+  if (hasOnDevice && view === 'recaps') {
+    return (
+      <div className='flex min-h-0 flex-1 flex-col gap-2 px-3 pb-2'>
+        {viewSwitch}
+        <ChapterRecaps bookKey={bookKey} />
+      </div>
+    );
+  }
+
   const handleUpdate = () => {
     if (!progress || !bookData.bookDoc) return;
     void startUpdate({
@@ -116,6 +168,7 @@ const BookNotes: React.FC<BookNotesProps> = ({ bookKey }) => {
 
   return (
     <div className='flex min-h-0 flex-1 flex-col gap-2 px-3 pb-2'>
+      {viewSwitch}
       <div className='flex shrink-0 items-center gap-2 text-xs'>
         <span className='text-base-content/70 min-w-0 flex-1 truncate'>
           {run?.running

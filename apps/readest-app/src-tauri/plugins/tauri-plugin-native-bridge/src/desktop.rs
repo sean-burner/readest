@@ -700,3 +700,20 @@ mod tests {
         ));
     }
 }
+
+impl<R: Runtime> NativeBridge<R> {
+    pub fn on_device_llm_status(&self) -> crate::Result<OnDeviceLlmStatusResponse> {
+        // The on-device model is only wired up on iOS for now.
+        Ok(OnDeviceLlmStatusResponse {
+            available: false,
+            reason: Some("unsupportedPlatform".into()),
+        })
+    }
+
+    pub fn on_device_llm_generate(
+        &self,
+        _payload: OnDeviceLlmGenerateRequest,
+    ) -> crate::Result<OnDeviceLlmGenerateResponse> {
+        Err(crate::Error::UnsupportedPlatformError)
+    }
+}

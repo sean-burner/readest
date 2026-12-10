@@ -5,6 +5,11 @@ import { useBookCodexStore } from '@/store/bookCodexStore';
 import { getBookProgress, useBookProgress } from '@/store/readerProgressStore';
 import { collectNewText, MIN_AUTO_UPDATE_CHARS } from '@/services/ai/codex/codexService';
 import { useSettingsStore } from '@/store/settingsStore';
+import { useChapterRecapStore } from '@/store/chapterRecapStore';
+import {
+  isAppleOnDeviceAvailable,
+  isOnDeviceModelEnabled,
+} from '@/services/ai/providers/AppleOnDeviceModel';
 
 /** Wait this long in a new chapter before updating, so quick skims through chapters don't. */
 const SETTLE_MS = 4000;
@@ -13,6 +18,8 @@ const SETTLE_MS = 4000;
  * Builds the Book Notes after each chapter the reader finishes. It fires only
  * when reading moves on to the next chapter by turning pages, not on jumps
  * through the table of contents, so skipped chapters never reach the notes.
+ * On a device with Apple's on-device model, it also writes the finished
+ * chapter's recap there.
  */
 export const useBookCodexAutoUpdate = (bookKey: string | null) => {
   const progress = useBookProgress(bookKey);
@@ -39,6 +46,15 @@ export const useBookCodexAutoUpdate = (bookKey: string | null) => {
       if (!bookData?.bookDoc || !latest || !settings) return;
       if (latest.section?.current !== sectionIndex) return;
       const bookHash = bookKey.split('-')[0]!;
+      if (isOnDeviceModelEnabled(settings) && (await isAppleOnDeviceAvailable())) {
+        void useChapterRecapStore.getState().start({
+          bookHash,
+          bookDoc: bookData.bookDoc,
+          bookTitle: bookData.book?.title || '',
+          currentSection: sectionIndex,
+          latestOnly: true,
+        });
+      }
       const store = useBookCodexStore.getState();
       const codex = await store.load(bookHash);
       // Only continue notes that already reach the chapter just finished.

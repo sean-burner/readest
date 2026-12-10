@@ -43,6 +43,12 @@ export interface AISettings {
   /** Build the Book Notes (characters, places, concepts) automatically after each chapter. */
   codexAutoUpdate?: boolean;
 
+  /**
+   * On an iPhone or iPad with Apple Intelligence, answer word lookups (and
+   * chapter recaps) with Apple's free on-device model, falling back to Claude.
+   */
+  onDeviceModel?: boolean;
+
   spoilerProtection: boolean;
   maxContextChunks: number;
   indexingMode: 'on-demand' | 'background';

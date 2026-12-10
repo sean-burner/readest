@@ -58,6 +58,8 @@ const COMMANDS: &[&str] = &[
     "start_raw_drawing",
     "stop_raw_drawing",
     "update_reading_widget",
+    "on_device_llm_status",
+    "on_device_llm_generate",
     "get_reading_widget_instances",
     "set_reading_widget_catalog",
     "capture_webview_region",
